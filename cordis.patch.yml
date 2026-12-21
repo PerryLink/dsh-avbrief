@@ -1,0 +1,7 @@
+- insert:
+    - id: perrylink-media-brief
+      name: 'dsh-avbrief'
+      config:
+        enabled: true
+        preferredAsrEngine: funasr-gguf
+        maxSummaryBytes: 8192

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="PerryLink Media Brief">
+  <rect width="128" height="128" rx="28" fill="#0b1020"/>
+  <rect x="10" y="10" width="108" height="108" rx="22" fill="#141b30" stroke="#ec4899" stroke-width="3"/>
+  <path d="M32 64v-10M44 64v-22M56 64v-30M68 64v-18M80 64v-26M92 64v-12" stroke="#f472b6" stroke-width="6" stroke-linecap="round"/>
+  <path d="M32 64v10M44 64v22M56 64v30M68 64v18M80 64v26M92 64v12" stroke="#ec4899" stroke-width="6" stroke-linecap="round"/>
+</svg>

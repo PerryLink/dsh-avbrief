@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "音视频本地转写与时间戳证据",
+    "description": "零 Python 强制绑定，桥接本机 ffmpeg 与 whisper.cpp/FunASR GGUF/sherpa-onnx，输出 [HH:MM:SS.mmm] 与 REP v1 证据锚点。"
+  }
+}
