@@ -82,12 +82,11 @@ export function createTools(engine: MediaBriefEngine) {
   return [mediaProbe, extractAudio, transcribe, diarizeHints, clipQuote, exportSrt]
 }
 
-export async function apply(ctx: MediaBriefContext, rawConfig: Partial<MediaBriefConfig> = {}): Promise<MediaBriefEngine> {
+export async function apply(ctx: MediaBriefContext, rawConfig: Partial<MediaBriefConfig> = {}): Promise<void> {
   const config: MediaBriefConfig = { ...DEFAULT_MEDIA_BRIEF_CONFIG, ...rawConfig }
   const engine = new MediaBriefEngine(config)
-  if (!config.enabled) return engine
+  if (!config.enabled) return
   const registerAll = () => { for (const tool of createTools(engine)) ctx.tools.register(tool) }
   if (typeof ctx.effect === 'function') ctx.effect(() => { registerAll(); return () => {} })
   else registerAll()
-  return engine
 }
