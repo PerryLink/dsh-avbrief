@@ -10,14 +10,17 @@ DeepSeek Harness `>=0.4.0-alpha.1 <0.5.0-0` · Node `>=24.9.0 <25` · 纯离线�
 
 ## 简介
 
-`dsh-avbrief`（Cordis Row ID：`perrylink-media-brief`）是面向本地音视频转写与会议证据锚定的 DeepSeek Harness 纯离线插件。插件不捆绑 Python 或二进制模型，优先探测并桥接本机已安装的 `ffmpeg` 与 `whisper.cpp` / `FunASR GGUF` / `sherpa-onnx` CLI，为每条转写片段生成 `[HH:MM:SS.mmm]` 时间戳与 **REP v1 证据锚点**（`rep:v1:media:<sha256>@...`），并支持引语切片与 `.srt` 字幕导出。
+`dsh-avbrief`是面向本地音视频转写与会议证据锚定的 DeepSeek Harness 纯离线插件。插件不捆绑 Python 或二进制模型，优先探测并桥接本机已安装的 `ffmpeg` 与 `whisper.cpp` / `FunASR GGUF` / `sherpa-onnx` CLI，为每条转写片段生成 `[HH:MM:SS.mmm]` 时间戳与 **REP v1 证据锚点**（`rep:v1:media:<sha256>@...`），并支持引语切片与 `.srt` 字幕导出。
 
 ## 快速上手
+
+> **前置依赖自检（重要）**：本插件**不内置**任何 Python、音视频转码器或 ASR 模型权重。使用前请先确保本机 `PATH` 中已安装 `ffmpeg` 以及至少一个本地转写引擎（`whisper.cpp` / `FunASR GGUF` / `sherpa-onnx`）并备好对应模型权重文件。
 
 1. 安装插件：
 
 ```bash
-dsh plugin --profile <profile> add dsh-avbrief
+dsh plugin --profile <name> add dsh-avbrief
+# 将 <name> 替换为 desktop 或 web
 ```
 
 2. 在 Profile 中挂载 `cordis.patch.yml`：
@@ -32,14 +35,14 @@ dsh plugin --profile <profile> add dsh-avbrief
         maxSummaryBytes: 8192
 ```
 
-3. 调用 `media_probe` 检查本机 `ffmpeg` 与 ASR CLI 可用性，再用 `media_transcribe` 生成带时间戳与 REP v1 锚点的转写文本，或通过 `media_export_srt` 导出字幕。
+3. **装完后第一句试试**：`帮我探测本机 ffmpeg 和本地语音转写引擎是否就绪`（调用 `media_probe` 自检依赖；就绪后再用 `media_transcribe` 生成带时间戳与 REP v1 锚点的转写文本，或通过 `media_export_srt` 导出字幕）。
 
 ## 核心能力
 
-- **零 Python 强制绑定（G4）**：不内置大体积二进制或 Python 运行时，按需探测并调用本机 `ffmpeg`、`whisper.cpp`、`FunASR GGUF` 或 `sherpa-onnx` CLI。
+- **零 Python 强制绑定**：不内置大体积二进制或 Python 运行时，按需探测并调用本机 `ffmpeg`、`whisper.cpp`、`FunASR GGUF` 或 `sherpa-onnx` CLI。
 - **REP v1 时间戳证据锚点**：每条转写片段携带 `[HH:MM:SS.mmm]` 时间戳与 `rep:v1:media:<sha256>@...` 锚点，可直接回溯原始音视频文件哈希与精确片段。
 - **引语切片与字幕导出**：提供 `media_diarize_hints` 说话人分段线索、`media_clip_quote` 引语切片与 `media_export_srt` 标准 `.srt` 导出。
-- **路径隔离与零外联（G7）**：`realpath` 锁定 `inputRoots` 防符号链接穿越，全程离线执行（`network:none`）。
+- **路径隔离与零外联**：`realpath` 锁定 `inputRoots` 防符号链接穿越，全程离线执行（`network:none`）。
 
 ## 工作原理
 

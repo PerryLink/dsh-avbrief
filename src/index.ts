@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { DEFAULT_MEDIA_BRIEF_CONFIG, type MediaBriefConfig, type TranscriptSegment } from './contracts.js'
 import { MediaBriefEngine } from './core.js'
 import { clampSummary } from './guards.js'
+import { formatSetupHintText, toStructuredSetupHint, type SetupHintPayload } from './internal/setup-hint.js'
 
 export * from './contracts.js'
 export * from './core.js'
@@ -40,15 +41,49 @@ export function createTools(engine: MediaBriefEngine) {
     name: 'media_extract_audio',
     description: 'Plan 16kHz mono PCM audio extraction via local ffmpeg CLI.',
     parameters: { filePath: { type: 'string', required: true } },
-    output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v: { ready: boolean }) => text(`ffmpeg ready=${v.ready}`) },
-    async execute(args) { return engine.extractAudioPlan(args.filePath) },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_a, v: { ready: boolean; setupHint?: SetupHintPayload }) =>
+        text(v.ready ? 'ffmpeg ready=true' : (v.setupHint ? formatSetupHintText(v.setupHint) : 'ffmpeg ready=false')),
+    },
+    async execute(args) {
+      const plan = await engine.extractAudioPlan(args.filePath)
+      if (!plan.ready) {
+        return {
+          ...plan,
+          setupHint: toStructuredSetupHint({
+            code: 'E_MEDIA_FFMPEG_MISSING',
+            summary: '未检测到本地 ffmpeg（环境变量 DSH_FFMPEG_BIN 未配置）。',
+            nextAction: '安装 ffmpeg 并将可执行文件路径写入环境变量 DSH_FFMPEG_BIN 后重试。',
+          }),
+        }
+      }
+      return plan
+    },
   })
   const transcribe = defineTool({
     name: 'media_transcribe',
     description: 'Transcribe local media via FunASR GGUF / whisper.cpp / sherpa-onnx with [HH:MM:SS.mmm] REP v1 anchors.',
     parameters: { filePath: { type: 'string', required: true } },
-    output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v: { segmentCount: number }) => text(`Transcribed ${v.segmentCount} segment(s).`) },
-    async execute(args) { return engine.transcribe(args.filePath) },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_a, v: { segmentCount: number; setupHint?: SetupHintPayload }) =>
+        text(v.segmentCount > 0 ? `Transcribed ${v.segmentCount} segment(s).` : (v.setupHint ? formatSetupHintText(v.setupHint) : 'Transcribed 0 segment(s).')),
+    },
+    async execute(args) {
+      const res = await engine.transcribe(args.filePath)
+      if (res.segmentCount === 0 && !process.env.DSH_ASR_BIN) {
+        return {
+          ...res,
+          setupHint: toStructuredSetupHint({
+            code: 'E_MEDIA_ASR_MISSING',
+            summary: '未配置本地 ASR 引擎（DSH_ASR_BIN 为空），当前返回 0 条转写分段。',
+            nextAction: '安装 FunASR GGUF / whisper.cpp / sherpa-onnx 并配置环境变量 DSH_ASR_BIN 后重试。',
+          }),
+        }
+      }
+      return res
+    },
   })
   const diarizeHints = defineTool({
     name: 'media_diarize_hints',
