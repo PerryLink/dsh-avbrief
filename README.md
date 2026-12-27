@@ -5,7 +5,7 @@
 [English](README-en.md)
 
 <!-- automd:compat -->
-DeepSeek Harness `>=0.4.0-alpha.1 <0.5.0-0` · Node `>=24.9.0 <25` · 纯离线本地音视频转写与 REP v1 证据锚点插件
+DeepSeek Harness `>=0.4.0-rc.1 <0.5.0-0` · Node `>=24.9.0 <25` · 纯离线本地音视频转写与 REP v1 证据锚点插件
 <!-- automd:compat -->
 
 ## 简介
@@ -36,6 +36,11 @@ dsh plugin --profile <name> add dsh-avbrief
 ```
 
 3. **装完后第一句试试**：`帮我探测本机 ffmpeg 和本地语音转写引擎是否就绪`（调用 `media_probe` 自检依赖；就绪后再用 `media_transcribe` 生成带时间戳与 REP v1 锚点的转写文本，或通过 `media_export_srt` 导出字幕）。
+
+
+### 从 DSH Desktop 市场安装
+
+所有 PerryLink 插件均可在 DSH Desktop 内置市场中浏览：**市场 → 来源 → 添加来源 → 粘贴** `https://perrylink-dsh-catalog.perrylink.workers.dev/catalog-source.json` **→ 选中**。安装仍需通过市场的 npm 身份校验与你的确认。
 
 ## 核心能力
 
@@ -77,7 +82,7 @@ dsh plugin --profile <name> add dsh-avbrief
 
 ## 兼容性
 
-- **DeepSeek Harness**：`>=0.4.0-alpha.1 <0.5.0-0`
+- **DeepSeek Harness**：`>=0.4.0-rc.1 <0.5.0-0`
 - **Node.js**：`>=24.9.0 <25`
 - **包管理器**：`pnpm@11.28.5`
 
