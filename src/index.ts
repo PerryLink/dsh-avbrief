@@ -16,6 +16,7 @@ function defineTool<S extends ParameterSchemaSpec, R>(options: {
   description: string
   parameters: S
   output: { schema: ValueSchemaSpec; render: (args: InferArgs<S>, value: any) => TextBlock[] }
+  isConcurrencySafe?: (args: InferArgs<S>) => boolean
   execute: (args: InferArgs<S>, exec?: any) => Promise<R>
 }): ToolDefinition {
   return baseDefineTool(options as never)
@@ -29,20 +30,73 @@ export interface MediaBriefContext extends Context {
 
 const text = (v: string) => [{ type: 'text' as const, text: clampSummary(v) }]
 
+const SETUP_HINT_SCHEMA: ValueSchemaSpec = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    code: { type: 'string' },
+    summary: { type: 'string' },
+    nextAction: { type: 'string' },
+    yamlSnippet: { type: 'string' },
+    docUrl: { type: 'string' },
+  },
+}
+
+const TRANSCRIPT_SEGMENT_SCHEMA: ValueSchemaSpec = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    startMs: { type: 'number' },
+    endMs: { type: 'number' },
+    timestamp: { type: 'string' },
+    speaker: { type: 'string' },
+    text: { type: 'string' },
+    repAnchor: { type: 'string' },
+  },
+}
+
 export function createTools(engine: MediaBriefEngine) {
   const mediaProbe = defineTool({
     name: 'media_probe',
     description: 'Probe local audio/video file metadata and check local ffmpeg/ASR CLI readiness.',
     parameters: { filePath: { type: 'string', required: true } },
-    output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v: { ext: string; bytes: number }) => text(`Media ${v.ext} (${v.bytes}B)`) },
+    isConcurrencySafe: () => true,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          filePath: { type: 'string' },
+          ext: { type: 'string' },
+          bytes: { type: 'number' },
+          sha256: { type: 'string' },
+          ffmpegConfigured: { type: 'boolean' },
+          asrEngine: { type: 'string' },
+          asrBinaryConfigured: { type: 'boolean' },
+        },
+      },
+      render: (_a, v: { ext: string; bytes: number }) => text(`Media ${v.ext} (${v.bytes}B)`),
+    },
     async execute(args) { return engine.probe(args.filePath) },
   })
   const extractAudio = defineTool({
     name: 'media_extract_audio',
     description: 'Plan 16kHz mono PCM audio extraction via local ffmpeg CLI.',
     parameters: { filePath: { type: 'string', required: true } },
+    isConcurrencySafe: () => true,
     output: {
-      schema: { type: 'object', additionalProperties: true },
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          source: { type: 'string' },
+          targetSampleRateHz: { type: 'number' },
+          channels: { type: 'number' },
+          codec: { type: 'string' },
+          ready: { type: 'boolean' },
+          setupHint: SETUP_HINT_SCHEMA,
+        },
+      },
       render: (_a, v: { ready: boolean; setupHint?: SetupHintPayload }) =>
         text(v.ready ? 'ffmpeg ready=true' : (v.setupHint ? formatSetupHintText(v.setupHint) : 'ffmpeg ready=false')),
     },
@@ -65,8 +119,20 @@ export function createTools(engine: MediaBriefEngine) {
     name: 'media_transcribe',
     description: 'Transcribe local media via FunASR GGUF / whisper.cpp / sherpa-onnx with [HH:MM:SS.mmm] REP v1 anchors.',
     parameters: { filePath: { type: 'string', required: true } },
+    isConcurrencySafe: () => true,
     output: {
-      schema: { type: 'object', additionalProperties: true },
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          schema: { type: 'string' },
+          sourceSha256: { type: 'string' },
+          engine: { type: 'string' },
+          segmentCount: { type: 'number' },
+          segments: { type: 'array', items: TRANSCRIPT_SEGMENT_SCHEMA },
+          setupHint: SETUP_HINT_SCHEMA,
+        },
+      },
       render: (_a, v: { segmentCount: number; setupHint?: SetupHintPayload }) =>
         text(v.segmentCount > 0 ? `Transcribed ${v.segmentCount} segment(s).` : (v.setupHint ? formatSetupHintText(v.setupHint) : 'Transcribed 0 segment(s).')),
     },
@@ -89,7 +155,18 @@ export function createTools(engine: MediaBriefEngine) {
     name: 'media_diarize_hints',
     description: 'Summarize speaker turn counts from transcript segments.',
     parameters: { segments: { type: 'array', required: true, items: { type: 'object', additionalProperties: true } } },
-    output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v: { speakerCount: number }) => text(`${v.speakerCount} speaker(s) detected.`) },
+    isConcurrencySafe: () => true,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          speakerCount: { type: 'number' },
+          distribution: { type: 'object', additionalProperties: true },
+        },
+      },
+      render: (_a, v: { speakerCount: number }) => text(`${v.speakerCount} speaker(s) detected.`),
+    },
     async execute(args) { return engine.diarizeHints(args.segments as unknown as TranscriptSegment[]) },
   })
   const clipQuote = defineTool({
@@ -100,7 +177,29 @@ export function createTools(engine: MediaBriefEngine) {
       startMs: { type: 'number', required: true },
       endMs: { type: 'number', required: true },
     },
-    output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v: { range: string }) => text(`Clipped range ${v.range}`) },
+    isConcurrencySafe: () => true,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          range: { type: 'string' },
+          quotes: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                timestamp: { type: 'string' },
+                text: { type: 'string' },
+                repAnchor: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+      render: (_a, v: { range: string }) => text(`Clipped range ${v.range}`),
+    },
     async execute(args) { return engine.clipQuote(args.segments as unknown as TranscriptSegment[], args.startMs, args.endMs) },
   })
   const exportSrt = defineTool({
@@ -110,7 +209,18 @@ export function createTools(engine: MediaBriefEngine) {
       fileName: { type: 'string', required: true },
       segments: { type: 'array', required: true, items: { type: 'object', additionalProperties: true } },
     },
-    output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v: { path: string; cueCount: number }) => text(`SRT (${v.cueCount} cues) -> ${v.path}`) },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          path: { type: 'string' },
+          cueCount: { type: 'number' },
+          sha256: { type: 'string' },
+        },
+      },
+      render: (_a, v: { path: string; cueCount: number }) => text(`SRT (${v.cueCount} cues) -> ${v.path}`),
+    },
     async execute(args) { return engine.exportSrt(args.fileName, args.segments as unknown as TranscriptSegment[]) },
   })
 
@@ -118,6 +228,8 @@ export function createTools(engine: MediaBriefEngine) {
 }
 
 export async function apply(ctx: MediaBriefContext, rawConfig: Partial<MediaBriefConfig> = {}): Promise<void> {
+  const fiber = (ctx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+  if (fiber?.isDisposed || fiber?.signal?.aborted) return
   const config: MediaBriefConfig = { ...DEFAULT_MEDIA_BRIEF_CONFIG, ...rawConfig }
   const engine = new MediaBriefEngine(config)
   if (!config.enabled) return
