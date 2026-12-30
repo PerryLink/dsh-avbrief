@@ -4,6 +4,7 @@ import { DEFAULT_MEDIA_BRIEF_CONFIG, type MediaBriefConfig, type TranscriptSegme
 import { MediaBriefEngine } from './core.js'
 import { clampSummary } from './guards.js'
 import { formatSetupHintText, toStructuredSetupHint, type SetupHintPayload } from './internal/setup-hint.js'
+import { isFiberLive } from '@perrylink/dsh-core/runtime/lifecycle'
 
 export * from './contracts.js'
 export * from './core.js'
@@ -228,8 +229,7 @@ export function createTools(engine: MediaBriefEngine) {
 }
 
 export async function apply(ctx: MediaBriefContext, rawConfig: Partial<MediaBriefConfig> = {}): Promise<void> {
-  const fiber = (ctx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-  if (fiber?.isDisposed || fiber?.signal?.aborted) return
+  if (!isFiberLive(ctx)) return
   const config: MediaBriefConfig = { ...DEFAULT_MEDIA_BRIEF_CONFIG, ...rawConfig }
   const engine = new MediaBriefEngine(config)
   if (!config.enabled) return
