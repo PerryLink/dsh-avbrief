@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Media Brief",
-    "description": "Local audio/video transcription bridge (FunASR GGUF / whisper.cpp) with [HH:MM:SS.mmm] REP v1 evidence anchors."
+    "description": "Local audio/video transcription bridge (FunASR GGUF / whisper.cpp) with [HH:MM:SS.mmm] REP v1 evidence anchors.",
+    "detail": "docs/MARKET-en.md"
   }
 }
