@@ -1,6 +1,6 @@
 {
   "name": "dsh-avbrief",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Local audio/video transcription and REP v1 timestamp evidence anchoring for DeepSeek Harness: zero bundled Python/binaries, bridges local ffmpeg + whisper.cpp / FunASR GGUF / sherpa-onnx, exports SRT and quote clips.",
   "type": "module",
   "main": "./lib/index.js",
